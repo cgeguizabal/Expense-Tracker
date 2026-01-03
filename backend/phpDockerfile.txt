@@ -1,0 +1,43 @@
+# 1️⃣ Base image with PHP + FPM
+FROM php:8.2-fpm
+
+# 2️⃣ Labels (optional)
+LABEL com.example.expense.part="backend"
+LABEL com.example.expense.version="1.0.0"
+
+# 3️⃣ Install system dependencies and PHP extensions for SQL Server
+RUN apt-get update && apt-get install -y \
+    unixodbc \
+    gnupg \
+    libpq-dev \
+    libpng-dev \
+    libzip-dev \
+    zip \
+    unzip \
+    curl \
+    && curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - \
+    && curl https://packages.microsoft.com/config/debian/12/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y msodbcsql18 mssql-tools \
+    && pecl install sqlsrv pdo_sqlsrv \
+    && docker-php-ext-enable sqlsrv pdo_sqlsrv \
+    && docker-php-ext-install pdo mbstring bcmath zip exif pcntl
+
+# 4️⃣ Set working directory
+WORKDIR /var/www/html
+
+# 5️⃣ Copy composer.json first (for caching)
+COPY composer.json composer.lock ./
+
+# 6️⃣ Install PHP dependencies
+RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
+RUN composer install --no-dev --optimize-autoloader
+
+# 7️⃣ Copy the rest of the application
+COPY . .
+
+# 8️⃣ Expose port
+EXPOSE 9000   # PHP-FPM default
+
+# 9️⃣ Start PHP-FPM
+CMD ["php-fpm"]
